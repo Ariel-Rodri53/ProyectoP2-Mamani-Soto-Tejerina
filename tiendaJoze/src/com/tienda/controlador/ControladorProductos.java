@@ -13,7 +13,6 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonType;
@@ -28,6 +27,7 @@ import javafx.stage.Stage;
 import java.sql.SQLException;
 import java.util.Optional;
 import javafx.scene.Scene;
+import javafx.scene.control.ToggleGroup;
 
 public class ControladorProductos {
     @FXML private TextField campoBusqueda;
@@ -42,6 +42,7 @@ public class ControladorProductos {
     @FXML private ComboBox<String> comboMarca;
     @FXML private ComboBox<String> comboCategoria;
     @FXML private ComboBox<String> comboProveedor;
+    @FXML private ComboBox<String> comboTemporada;
     @FXML private TextField campoStock;
     @FXML private RadioButton radioActivo;
     @FXML private RadioButton radioInactivo;
@@ -61,6 +62,7 @@ public class ControladorProductos {
     @FXML private TableColumn<Producto, String> columnaMarca;
     @FXML private TableColumn<Producto, String> columnaCategoria;
     @FXML private TableColumn<Producto, String> columnaProveedor;
+    @FXML private TableColumn<Producto, String> columnaTemporada;
     @FXML private TableColumn<Producto, Integer> columnaStock;
     @FXML private TableColumn<Producto, String> columnaEstado;
     @FXML private TableColumn<Producto, String> columnaTipoPrecioProducto;
@@ -140,6 +142,17 @@ public class ControladorProductos {
             }
         });
 
+        comboTemporada.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> {
+            if (newValue != null && newValue.trim().equalsIgnoreCase("Nueva Temporada")) {
+                try {
+                    agregarNuevaTemporada();
+                    comboTemporada.getSelectionModel().clearSelection();
+                } catch (Exception e) {
+                    mostrarError("Error al abrir diálogo de nueva temporada: " + e.getMessage());
+                }
+            }
+        });
+
         // Mostrar y habilitar campo de descuento y precio final según tipo de precio
         comboTipoPrecioProducto.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> {
             boolean esPromocion = "Promocion".equals(newValue);
@@ -203,6 +216,7 @@ public class ControladorProductos {
         columnaMarca.setCellValueFactory(new PropertyValueFactory<>("marca"));
         columnaCategoria.setCellValueFactory(new PropertyValueFactory<>("categoria"));
         columnaProveedor.setCellValueFactory(new PropertyValueFactory<>("proveedor"));
+        columnaTemporada.setCellValueFactory(new PropertyValueFactory<>("temporada"));
         columnaStock.setCellValueFactory(new PropertyValueFactory<>("stock"));
         columnaEstado.setCellValueFactory(new PropertyValueFactory<>("estado"));
         columnaTipoPrecioProducto.setCellValueFactory(new PropertyValueFactory<>("tipoPrecioProducto"));
@@ -218,6 +232,10 @@ public class ControladorProductos {
             ObservableList<String> categorias = FXCollections.observableArrayList(modeloProducto.obtenerCategorias());
             categorias.add("Nueva Categoría");
             comboCategoria.setItems(categorias);
+
+            ObservableList<String> temporadas = FXCollections.observableArrayList(modeloProducto.obtenerTemporadas());
+            temporadas.add("Nueva Temporada");
+            comboTemporada.setItems(temporadas);
 
             comboProveedor.getItems().addAll(modeloProducto.obtenerProveedores());
         } catch (SQLException e) {
@@ -307,6 +325,7 @@ public class ControladorProductos {
             String marca = comboMarca.getValue();
             String categoria = comboCategoria.getValue();
             String proveedor = comboProveedor.getValue();
+            String temporada = comboTemporada.getValue();
             String stockText = campoStock.getText().trim();
             String tipoPrecioProducto = comboTipoPrecioProducto.getValue();
             String descuentoProductoText = campoDescuentoProducto.getText().trim();
@@ -314,7 +333,8 @@ public class ControladorProductos {
             // Validar campos vacíos
             if (codigo.isEmpty() || descripcion.isEmpty() || costoText.isEmpty() || precioText.isEmpty() ||
                 talle.isEmpty() || color.isEmpty() || marca == null || categoria == null || proveedor == null ||
-                stockText.isEmpty() || marca.equals("Nueva Marca") || categoria.equals("Nueva Categoría") || tipoPrecioProducto == null) {
+                temporada == null || stockText.isEmpty() || marca.equals("Nueva Marca") || categoria.equals("Nueva Categoría") ||
+                temporada.equals("Nueva Temporada") || tipoPrecioProducto == null) {
                 mostrarError("Complete todos los campos obligatorios.");
                 return;
             }
@@ -410,6 +430,7 @@ public class ControladorProductos {
             producto.setMarca(marca);
             producto.setCategoria(categoria);
             producto.setProveedor(proveedor);
+            producto.setTemporada(temporada);
             producto.setStock(stock);
             producto.setEstado(radioActivo.isSelected() ? "Activo" : "Inactivo");
             producto.setTipoPrecioProducto(tipoPrecioProducto);
@@ -577,6 +598,50 @@ public class ControladorProductos {
         }
     }
 
+    @FXML
+    private void agregarNuevaTemporada() {
+        try {
+            Stage dialog = new Stage();
+            dialog.initModality(Modality.APPLICATION_MODAL);
+            dialog.setTitle("Nueva Temporada");
+
+            VBox dialogVBox = new VBox(10);
+            dialogVBox.setStyle("-fx-padding: 10;");
+            TextField campoNombre = new TextField();
+            campoNombre.setPromptText("Nombre de la Temporada");
+            Button botonGuardar = new Button("Guardar");
+            Button botonCancelar = new Button("Cancelar");
+
+            HBox botones = new HBox(10, botonGuardar, botonCancelar);
+            dialogVBox.getChildren().addAll(new Label("Agregar Nueva Temporada"), campoNombre, botones);
+
+            botonGuardar.setOnAction(e -> {
+                String nombre = campoNombre.getText().trim();
+                if (nombre.isEmpty()) {
+                    mostrarError("El nombre de la temporada es obligatorio.");
+                    return;
+                }
+                try {
+                    modeloProducto.agregarTemporada(nombre);
+                    cargarCombos();
+                    mostrarInfo("Temporada agregada exitosamente.");
+                    dialog.close();
+                } catch (SQLException ex) {
+                    mostrarError("Error al agregar la temporada: " + ex.getMessage());
+                }
+            });
+
+            botonCancelar.setOnAction(e -> dialog.close());
+
+            Scene dialogScene = new Scene(dialogVBox, 300, 150);
+            dialogScene.getStylesheets().add(getClass().getResource("/resources/css/estilos.css").toExternalForm());
+            dialog.setScene(dialogScene);
+            dialog.showAndWait();
+        } catch (Exception e) {
+            mostrarError("Error al crear el diálogo de nueva temporada: " + e.getMessage());
+        }
+    }
+
     private void cargarProductoEnFormulario() {
         campoCodigo.setText(productoSeleccionado.getCodigo());
         campoDescripcion.setText(productoSeleccionado.getDescripcion());
@@ -587,6 +652,7 @@ public class ControladorProductos {
         comboMarca.setValue(productoSeleccionado.getMarca());
         comboCategoria.setValue(productoSeleccionado.getCategoria());
         comboProveedor.setValue(productoSeleccionado.getProveedor());
+        comboTemporada.setValue(productoSeleccionado.getTemporada());
         campoStock.setText(String.valueOf(productoSeleccionado.getStock()));
         radioActivo.setSelected(productoSeleccionado.getEstado().equals("Activo"));
         radioInactivo.setSelected(productoSeleccionado.getEstado().equals("Inactivo"));
@@ -613,6 +679,7 @@ public class ControladorProductos {
         comboMarca.getSelectionModel().clearSelection();
         comboCategoria.getSelectionModel().clearSelection();
         comboProveedor.getSelectionModel().clearSelection();
+        comboTemporada.getSelectionModel().clearSelection();
         campoStock.clear();
         radioActivo.setSelected(true);
         comboTipoPrecioProducto.setValue("Normal");
@@ -652,6 +719,7 @@ public class ControladorProductos {
         comboMarca.setDisable(true);
         comboCategoria.setDisable(true);
         comboProveedor.setDisable(true);
+        comboTemporada.setDisable(true);
         campoStock.setDisable(true);
         radioActivo.setDisable(true);
         radioInactivo.setDisable(true);
@@ -678,6 +746,7 @@ public class ControladorProductos {
         comboMarca.setDisable(false);
         comboCategoria.setDisable(false);
         comboProveedor.setDisable(false);
+        comboTemporada.setDisable(false);
         campoStock.setDisable(false);
         radioActivo.setDisable(false);
         radioInactivo.setDisable(false);

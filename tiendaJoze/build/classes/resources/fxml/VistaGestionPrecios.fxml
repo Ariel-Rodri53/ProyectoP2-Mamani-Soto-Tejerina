@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<AnchorPane styleClass="root" xmlns="http://javafx.com/javafx/8.0.111" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.tienda.controlador.ControladorGestionPrecios">
+    <stylesheets>
+        /resources/css/estilos.css
+    </stylesheets>
+    <HBox AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0" AnchorPane.bottomAnchor="10.0" spacing="10.0">
+        <!-- Sección Izquierda: Lista de Productos -->
+        <VBox HBox.hgrow="ALWAYS" spacing="5.0" maxWidth="Infinity">
+            <Label text="Lista de Productos" styleClass="header" />
+            <TableView fx:id="tablaProductos" styleClass="table-view" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="columnaCodigo" text="Código" prefWidth="100.0" />
+                    <TableColumn fx:id="columnaDescripcion" text="Descripción" prefWidth="200.0" />
+                    <TableColumn fx:id="columnaPrecio" text="Precio" prefWidth="80.0" />
+                    <TableColumn fx:id="columnaMarca" text="Marca" prefWidth="100.0" />
+                    <TableColumn fx:id="columnaCategoria" text="Categoría" prefWidth="100.0" />
+                    <TableColumn fx:id="columnaTemporada" text="Temporada" prefWidth="100.0" />
+                    <TableColumn fx:id="columnaTipoPrecio" text="Tipo Precio" prefWidth="100.0" />
+                    <TableColumn fx:id="columnaDescuento" text="Descuento (%)" prefWidth="80.0" />
+                    <TableColumn fx:id="columnaFechaFin" text="Fecha Fin Especial" prefWidth="120.0" />
+                </columns>
+            </TableView>
+        </VBox>
+        
+        <!-- Sección Derecha: Opciones de Edición -->
+        <ScrollPane fitToWidth="true" fitToHeight="true" HBox.hgrow="ALWAYS">
+            <content>
+                <VBox spacing="5.0" style="-fx-padding: 5;" styleClass="vbox" maxWidth="Infinity" prefWidth="300.0">
+                    <Label text="Edición de Precios" styleClass="header" />
+                    
+                    <!-- Edición Individual -->
+                    <VBox spacing="3.0" styleClass="vbox">
+                        <Label text="Individual (Seleccione un producto)" styleClass="subheader" />
+                        <GridPane hgap="5" vgap="3">
+                            <Label text="Nuevo Precio:" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="label" />
+                            <TextField fx:id="campoNuevoPrecio" styleClass="text-field" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                            <Label text="Porcentaje Ajuste:" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="label" />
+                            <TextField fx:id="campoPorcentajeIndividual" promptText="Ej. 10 para +10%" styleClass="text-field" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                            <Button fx:id="botonAplicarPrecioIndividual" text="Aplicar Precio" onAction="#aplicarPrecioIndividual" styleClass="button" GridPane.rowIndex="2" GridPane.columnIndex="0" />
+                            <Button fx:id="botonAplicarPorcentajeIndividual" text="Aplicar Porcentaje" onAction="#aplicarPorcentajeIndividual" styleClass="button" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+                        </GridPane>
+                    </VBox>
+                    
+                    <!-- Promoción/Liquidación Individual -->
+                    <VBox spacing="3.0" styleClass="vbox">
+                        <Label text="Promoción/Liquidación Individual" styleClass="subheader" />
+                        <GridPane hgap="5" vgap="3">
+                            <Label text="Tipo:" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboTipoEspecialIndividual" styleClass="combo-box" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                            <Label text="Descuento (%):" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="label" />
+                            <TextField fx:id="campoDescuentoIndividual" styleClass="text-field" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                            <Label text="Fecha Fin:" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="label" />
+                            <DatePicker fx:id="dateFinIndividual" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+                            <Button fx:id="botonAplicarEspecialIndividual" text="Aplicar" onAction="#aplicarEspecialIndividual" styleClass="button" GridPane.rowIndex="3" GridPane.columnIndex="1" />
+                        </GridPane>
+                    </VBox>
+                    
+                    <!-- Edición Masiva -->
+                    <VBox spacing="3.0" styleClass="vbox">
+                        <Label text="Masiva" styleClass="subheader" />
+                        <GridPane hgap="5" vgap="3">
+                            <Label text="Criterio:" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboCriterioMasivo" styleClass="combo-box" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                            <Label text="Valor:" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboValorMasivo" styleClass="combo-box" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                            <Label text="Porcentaje Ajuste:" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="label" />
+                            <TextField fx:id="campoPorcentajeMasivo" promptText="Ej. -10 para -10%" styleClass="text-field" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+                            <Button fx:id="botonAplicarPorcentajeMasivo" text="Aplicar Ajuste" onAction="#aplicarPorcentajeMasivo" styleClass="button" GridPane.rowIndex="3" GridPane.columnIndex="1" />
+                        </GridPane>
+                    </VBox>
+                    
+                    <!-- Promoción/Liquidación Masiva -->
+                    <VBox spacing="3.0" styleClass="vbox">
+                        <Label text="Promoción/Liquidación Masiva" styleClass="subheader" />
+                        <GridPane hgap="5" vgap="3">
+                            <Label text="Tipo:" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboTipoEspecialMasivo" styleClass="combo-box" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                            <Label text="Criterio:" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboCriterioEspecialMasivo" styleClass="combo-box" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                            <Label text="Valor:" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="label" />
+                            <ComboBox fx:id="comboValorEspecialMasivo" styleClass="combo-box" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+                            <Label text="Descuento (%):" GridPane.rowIndex="3" GridPane.columnIndex="0" styleClass="label" />
+                            <TextField fx:id="campoDescuentoMasivo" styleClass="text-field" GridPane.rowIndex="3" GridPane.columnIndex="1" />
+                            <Label text="Fecha Fin:" GridPane.rowIndex="4" GridPane.columnIndex="0" styleClass="label" />
+                            <DatePicker fx:id="dateFinMasivo" GridPane.rowIndex="4" GridPane.columnIndex="1" />
+                            <Button fx:id="botonAplicarEspecialMasivo" text="Aplicar" onAction="#aplicarEspecialMasivo" styleClass="button" GridPane.rowIndex="5" GridPane.columnIndex="1" />
+                        </GridPane>
+                    </VBox>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </HBox>
+</AnchorPane>

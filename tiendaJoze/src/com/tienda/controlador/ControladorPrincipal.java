@@ -17,7 +17,9 @@ public class ControladorPrincipal {
     @FXML private Button botonVentas;
     @FXML private Button botonClientes;
     @FXML private Button botonProveedores;
-    @FXML private Button botonCompras; // Nuevo botón
+    @FXML private Button botonCompras;
+    @FXML private Button botonPrecios;
+    @FXML private Button botonAjusteInventario; // Añadido
 
     @FXML private void manejarSalir() {
         System.exit(0);
@@ -49,6 +51,14 @@ public class ControladorPrincipal {
 
     @FXML private void mostrarGestionCompras() {
         cargarVista("/resources/fxml/VistaGestionCompras.fxml");
+    }
+
+    @FXML private void mostrarGestionPrecios() {
+        cargarVista("/resources/fxml/VistaGestionPrecios.fxml");
+    }
+
+    @FXML private void mostrarAjusteInventario() {
+        cargarVista("/resources/fxml/VistaAjusteInventario.fxml");
     }
 
     private void cargarVista(String rutaFxml) {

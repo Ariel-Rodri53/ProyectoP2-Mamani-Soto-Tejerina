@@ -12,7 +12,6 @@ public class Venta {
     private final SimpleDoubleProperty totalVenta;
     private final SimpleIntegerProperty idMetodoPago;
     private final SimpleStringProperty nombreMetodoPago;
-    private final SimpleStringProperty estado;
 
     public Venta() {
         this.id = new SimpleIntegerProperty();
@@ -22,7 +21,6 @@ public class Venta {
         this.totalVenta = new SimpleDoubleProperty();
         this.idMetodoPago = new SimpleIntegerProperty();
         this.nombreMetodoPago = new SimpleStringProperty();
-        this.estado = new SimpleStringProperty();
     }
 
     public int getId() { return id.get(); }
@@ -39,6 +37,4 @@ public class Venta {
     public void setIdMetodoPago(int idMetodoPago) { this.idMetodoPago.set(idMetodoPago); }
     public String getNombreMetodoPago() { return nombreMetodoPago.get(); }
     public void setNombreMetodoPago(String nombreMetodoPago) { this.nombreMetodoPago.set(nombreMetodoPago); }
-    public String getEstado() { return estado.get(); }
-    public void setEstado(String estado) { this.estado.set(estado); }
 }

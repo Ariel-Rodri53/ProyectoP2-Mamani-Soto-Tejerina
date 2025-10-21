@@ -98,3 +98,7 @@
     -fx-font-weight: bold;
     -fx-padding: 5 0 5 0;
 }
+/* Resaltado para filas con discrepancias */
+.table-row-cell:discrepancia {
+    -fx-background-color: #FFCCCC; /* Rojo claro para discrepancias */
+}

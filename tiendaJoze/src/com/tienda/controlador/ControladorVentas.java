@@ -6,35 +6,40 @@ import com.tienda.modelo.ModeloVenta;
 import com.tienda.modelo.Cliente;
 import com.tienda.modelo.Producto;
 import com.tienda.modelo.MetodoPago;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
-import javafx.scene.control.ButtonType;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.Scene;
+import javafx.stage.Popup;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import java.sql.SQLException;
-import java.util.Optional;
-import javafx.beans.binding.Bindings;
+import javafx.geometry.Point2D;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class ControladorVentas {
-    @FXML private TextField campoBusqueda;
-    @FXML private ComboBox<String> comboFiltroEstado;
-    @FXML private ComboBox<Cliente> comboCliente;
-    @FXML private ComboBox<Producto> comboProducto;
+    @FXML private TextField campoCliente;
+    @FXML private TextField campoProducto;
     @FXML private TextField campoCantidad;
     @FXML private TextField campoDescuento;
     @FXML private ComboBox<MetodoPago> comboMetodoPago;
-    @FXML private ComboBox<String> comboEstadoVenta;
     @FXML private TableView<DetalleVenta> tablaDetalles;
     @FXML private TableColumn<DetalleVenta, String> columnaCodigoProducto;
     @FXML private TableColumn<DetalleVenta, String> columnaDescripcionProducto;
@@ -42,83 +47,69 @@ public class ControladorVentas {
     @FXML private TableColumn<DetalleVenta, Double> columnaPrecioUnitario;
     @FXML private TableColumn<DetalleVenta, Double> columnaDescuento;
     @FXML private TableColumn<DetalleVenta, Double> columnaSubtotal;
-    @FXML private TableView<Venta> tablaVentas;
-    @FXML private TableColumn<Venta, Integer> columnaIdVenta;
-    @FXML private TableColumn<Venta, String> columnaNombreCliente;
-    @FXML private TableColumn<Venta, String> columnaFechaRegistro;
-    @FXML private TableColumn<Venta, Double> columnaTotalVenta;
-    @FXML private TableColumn<Venta, String> columnaMetodoPago;
-    @FXML private TableColumn<Venta, String> columnaEstado;
+    @FXML private TableColumn<DetalleVenta, String> columnaTipoPrecio;
+    @FXML private TableColumn<DetalleVenta, Double> columnaDescuentoProm;
     @FXML private Button botonAgregarProducto;
     @FXML private Button botonQuitarProducto;
     @FXML private Button botonNuevo;
-    @FXML private Button botonGuardar;
-    @FXML private Button botonEditar;
-    @FXML private Button botonEliminar;
-    @FXML private Button botonCancelar;
+    @FXML private Button botonCobrar;
+    @FXML private Button botonLimpiar;
     @FXML private Label labelTotalVenta;
 
     private ModeloVenta modeloVenta;
     private Venta ventaSeleccionada;
-    private ObservableList<Venta> ventas;
-    private FilteredList<Venta> filteredVentas;
     private ObservableList<DetalleVenta> detalles;
-    private ObservableList<Cliente> clientes;
-    private ObservableList<Producto> productos;
     private ObservableList<MetodoPago> metodosPago;
     private boolean esNuevaVenta;
-    private static final PseudoClass INACTIVO_PSEUDO_CLASS = PseudoClass.getPseudoClass("inactivo");
+    private double descuentoGlobal = 0.0;
+    private Cliente clienteSeleccionado;
+    private final ObjectProperty<Producto> productoSeleccionadoProperty = new SimpleObjectProperty<>();
+    private PauseTransition pauseCliente = new PauseTransition(Duration.millis(300));
+    private PauseTransition pauseProducto = new PauseTransition(Duration.millis(300));
+    private Popup popupCliente;
+    private Popup popupProducto;
 
     @FXML
     private void initialize() {
         modeloVenta = new ModeloVenta();
-        ventas = FXCollections.observableArrayList();
-        filteredVentas = new FilteredList<>(ventas, p -> true);
         detalles = FXCollections.observableArrayList();
-        clientes = FXCollections.observableArrayList();
-        productos = FXCollections.observableArrayList();
         metodosPago = FXCollections.observableArrayList();
         configurarColumnas();
-        cargarDatos();
-        configurarBusquedaYFiltro();
-        configurarResaltadoInactivos();
+        cargarMetodosPago();
         tablaDetalles.setItems(detalles);
-        comboFiltroEstado.getItems().addAll("Todos", "pendiente", "completada", "cancelada", "reembolsada", "en_proceso");
-        comboFiltroEstado.setValue("Todos");
-        comboEstadoVenta.getItems().addAll("pendiente", "completada", "cancelada", "reembolsada", "en_proceso");
-        comboEstadoVenta.setValue("pendiente");
+        comboMetodoPago.setItems(metodosPago);
         esNuevaVenta = true;
+        popupCliente = new Popup();
+        popupProducto = new Popup();
 
-        // Vinculación del labelTotalVenta
+        // Configurar búsqueda en tiempo real para clientes
+        pauseCliente.setOnFinished(event -> buscarClientes());
+        campoCliente.textProperty().addListener((obs, oldValue, newValue) -> {
+            pauseCliente.playFromStart();
+        });
+        campoCliente.focusedProperty().addListener((obs, oldValue, newValue) -> {
+            if (!newValue) {
+                popupCliente.hide();
+            }
+        });
+
+        // Configurar búsqueda en tiempo real para productos
+        pauseProducto.setOnFinished(event -> buscarProductos());
+        campoProducto.textProperty().addListener((obs, oldValue, newValue) -> {
+            pauseProducto.playFromStart();
+        });
+        campoProducto.focusedProperty().addListener((obs, oldValue, newValue) -> {
+            if (!newValue) {
+                popupProducto.hide();
+            }
+        });
+
         labelTotalVenta.textProperty().bind(Bindings.createStringBinding(() -> 
-            String.format("Total Venta: $%.2f", detalles.stream().mapToDouble(DetalleVenta::getSubtotal).sum()),
+            String.format("Total Venta: $%.2f", calcularTotalConDescuento()),
             detalles));
 
         deshabilitarFormulario();
         botonNuevo.setDisable(false);
-
-        tablaVentas.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-            ventaSeleccionada = newSelection;
-            if (ventaSeleccionada != null) {
-                cargarVentaEnFormulario();
-                botonEditar.setDisable(false);
-                botonEliminar.setDisable(false);
-                botonGuardar.setDisable(true);
-            } else {
-                limpiarFormulario();
-                deshabilitarFormulario();
-                botonEditar.setDisable(true);
-                botonEliminar.setDisable(true);
-                botonGuardar.setDisable(true);
-            }
-        });
-
-        comboProducto.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> {
-            if (newValue != null) {
-                campoCantidad.setText("1");
-                campoDescuento.setText("0.00");
-            }
-        });
 
         campoCantidad.textProperty().addListener((obs, oldValue, newValue) -> {
             validarCantidad();
@@ -126,73 +117,107 @@ public class ControladorVentas {
 
         campoDescuento.textProperty().addListener((obs, oldValue, newValue) -> {
             validarDescuento();
+            try {
+                descuentoGlobal = Double.parseDouble(newValue.isEmpty() ? "0" : newValue);
+            } catch (NumberFormatException e) {
+                descuentoGlobal = 0.0;
+            }
         });
     }
 
+    private double calcularTotalConDescuento() {
+        double totalSinDesc = detalles.stream().mapToDouble(DetalleVenta::getSubtotal).sum();
+        return totalSinDesc * (1 - descuentoGlobal / 100);
+    }
+
     private void configurarColumnas() {
-        columnaIdVenta.setCellValueFactory(new PropertyValueFactory<>("id"));
-        columnaNombreCliente.setCellValueFactory(new PropertyValueFactory<>("nombreCliente"));
-        columnaFechaRegistro.setCellValueFactory(new PropertyValueFactory<>("fechaRegistro"));
-        columnaTotalVenta.setCellValueFactory(new PropertyValueFactory<>("totalVenta"));
-        columnaMetodoPago.setCellValueFactory(new PropertyValueFactory<>("nombreMetodoPago"));
-        columnaEstado.setCellValueFactory(new PropertyValueFactory<>("estado"));
         columnaCodigoProducto.setCellValueFactory(new PropertyValueFactory<>("codigoProducto"));
         columnaDescripcionProducto.setCellValueFactory(new PropertyValueFactory<>("descripcionProducto"));
         columnaCantidad.setCellValueFactory(new PropertyValueFactory<>("cantidad"));
         columnaPrecioUnitario.setCellValueFactory(new PropertyValueFactory<>("precioUnitario"));
         columnaDescuento.setCellValueFactory(new PropertyValueFactory<>("descuento"));
         columnaSubtotal.setCellValueFactory(new PropertyValueFactory<>("subtotal"));
+        columnaTipoPrecio.setCellValueFactory(new PropertyValueFactory<>("tipoPrecio"));
+        columnaDescuentoProm.setCellValueFactory(new PropertyValueFactory<>("descuentoProm"));
     }
 
-    private void cargarDatos() {
+    private void cargarMetodosPago() {
         try {
-            ventas.setAll(modeloVenta.obtenerVentas());
-            tablaVentas.setItems(filteredVentas);
-            clientes.setAll(modeloVenta.obtenerClientesActivos());
-            comboCliente.setItems(clientes);
-            productos.setAll(modeloVenta.obtenerProductosActivos());
-            comboProducto.setItems(productos);
             metodosPago.setAll(modeloVenta.obtenerMetodosPagoActivos());
-            comboMetodoPago.setItems(metodosPago);
         } catch (SQLException e) {
-            mostrarError("Error al cargar datos: " + e.getMessage());
+            mostrarError("Error al cargar métodos de pago: " + e.getMessage());
         }
     }
 
-    private void configurarBusquedaYFiltro() {
-        campoBusqueda.textProperty().addListener((observable, oldValue, newValue) -> actualizarFiltro());
-        comboFiltroEstado.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> actualizarFiltro());
-        actualizarFiltro();
+    private void buscarClientes() {
+        String textoBusqueda = campoCliente.getText().trim();
+        popupCliente.hide();
+        if (textoBusqueda.isEmpty()) {
+            return;
+        }
+        try {
+            ObservableList<Cliente> resultados = FXCollections.observableArrayList(modeloVenta.buscarClientesPorNombre(textoBusqueda));
+            if (resultados.isEmpty()) {
+                return;
+            }
+            ListView<Cliente> listView = new ListView<>(resultados);
+            listView.setPrefWidth(campoCliente.getWidth());
+            listView.setPrefHeight(Math.min(200, resultados.size() * 24 + 2));
+            listView.setOnMouseClicked(event -> {
+                clienteSeleccionado = listView.getSelectionModel().getSelectedItem();
+                if (clienteSeleccionado != null) {
+                    campoCliente.setText(clienteSeleccionado.getNombre());
+                    popupCliente.hide();
+                }
+            });
+            popupCliente.getContent().clear();
+            popupCliente.getContent().add(listView);
+            Point2D point = campoCliente.localToScreen(0, campoCliente.getHeight());
+            popupCliente.show(campoCliente, point.getX(), point.getY());
+        } catch (SQLException e) {
+            mostrarError("Error al buscar clientes: " + e.getMessage());
+        }
     }
 
-    private void configurarResaltadoInactivos() {
-        tablaVentas.setRowFactory(tv -> new TableRow<Venta>() {
-            @Override
-            protected void updateItem(Venta venta, boolean empty) {
-                super.updateItem(venta, empty);
-                pseudoClassStateChanged(INACTIVO_PSEUDO_CLASS, venta != null && !empty && venta.getEstado().equals("cancelada"));
+    private void buscarProductos() {
+        String textoBusqueda = campoProducto.getText().trim();
+        popupProducto.hide();
+        if (textoBusqueda.isEmpty()) {
+            return;
+        }
+        try {
+            ObservableList<Producto> resultados = FXCollections.observableArrayList(modeloVenta.buscarProductosPorCodigoODescripcion(textoBusqueda));
+            System.out.println("Productos encontrados: " + resultados.size());
+            if (resultados.isEmpty()) {
+                return;
             }
-        });
-    }
-
-    private void actualizarFiltro() {
-        filteredVentas.setPredicate(venta -> {
-            boolean busquedaValida = true;
-            String terminoBusqueda = campoBusqueda.getText();
-            if (terminoBusqueda != null && !terminoBusqueda.isEmpty()) {
-                String lowerCaseFilter = terminoBusqueda.toLowerCase();
-                busquedaValida = String.valueOf(venta.getId()).contains(lowerCaseFilter) ||
-                                 venta.getNombreCliente().toLowerCase().contains(lowerCaseFilter);
-            }
-
-            boolean estadoValido = true;
-            String filtroEstado = comboFiltroEstado.getValue();
-            if (filtroEstado != null && !filtroEstado.equals("Todos")) {
-                estadoValido = venta.getEstado().equals(filtroEstado);
-            }
-
-            return busquedaValida && estadoValido;
-        });
+            ListView<Producto> listView = new ListView<>(resultados);
+            listView.setPrefWidth(campoProducto.getWidth());
+            listView.setPrefHeight(Math.min(200, resultados.size() * 24 + 2));
+            listView.setCellFactory(lv -> new javafx.scene.control.ListCell<Producto>() {
+                @Override
+                protected void updateItem(Producto item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty ? null : item.getCodigo() + " - " + item.getDescripcion());
+                }
+            });
+            listView.setOnMouseClicked(event -> {
+                Producto selected = listView.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    productoSeleccionadoProperty.set(selected);
+                    System.out.println("Producto seleccionado: " + selected.getCodigo() + ", Stock: " + selected.getStock());
+                    campoProducto.setText(selected.getCodigo() + " - " + selected.getDescripcion());
+                    campoCantidad.setText("1");
+                    popupProducto.hide();
+                }
+            });
+            popupProducto.getContent().clear();
+            popupProducto.getContent().add(listView);
+            Point2D point = campoProducto.localToScreen(0, campoProducto.getHeight());
+            popupProducto.show(campoProducto, point.getX(), point.getY());
+        } catch (SQLException e) {
+            mostrarError("Error al buscar productos: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -200,22 +225,13 @@ public class ControladorVentas {
         esNuevaVenta = true;
         habilitarFormulario();
         limpiarFormulario();
-        botonEditar.setDisable(true);
-        botonEliminar.setDisable(true);
         botonNuevo.setDisable(false);
     }
 
     @FXML
-    private void buscarVenta() {
-        cargarDatos();
-        actualizarFiltro();
-    }
-
-    @FXML
-    private void guardarVenta() {
+    private void cobrarVenta() {
         try {
-            // Validaciones
-            if (comboCliente.getValue() == null) {
+            if (clienteSeleccionado == null) {
                 mostrarError("Seleccione un cliente.");
                 return;
             }
@@ -224,123 +240,98 @@ public class ControladorVentas {
                 return;
             }
             if (detalles.isEmpty()) {
-                mostrarError("Agregue al menos un producto a la venta.");
+                mostrarError("No hay productos agregados a la venta. Agregue al menos un producto.");
                 return;
             }
 
             Venta venta = esNuevaVenta ? new Venta() : ventaSeleccionada;
-            venta.setIdCliente(comboCliente.getValue().getId());
+            venta.setIdCliente(clienteSeleccionado.getId());
             venta.setIdMetodoPago(comboMetodoPago.getValue().getId());
-            venta.setEstado(comboEstadoVenta.getValue());
-            venta.setTotalVenta(detalles.stream().mapToDouble(DetalleVenta::getSubtotal).sum());
+            double totalSinDesc = detalles.stream().mapToDouble(DetalleVenta::getSubtotal).sum();
+            venta.setTotalVenta(totalSinDesc * (1 - descuentoGlobal / 100));
+
+            for (DetalleVenta det : detalles) {
+                det.setDescuento(descuentoGlobal);
+                det.setSubtotal(det.getCantidad() * det.getPrecioUnitario() * (1 - descuentoGlobal / 100));
+            }
 
             if (esNuevaVenta) {
                 modeloVenta.agregarVenta(venta, detalles);
-                mostrarInfo("Venta agregada exitosamente.");
+                mostrarInfo("Venta cobrada exitosamente.");
             } else {
                 modeloVenta.actualizarVenta(venta, detalles);
                 mostrarInfo("Venta actualizada exitosamente.");
             }
 
-            cargarDatos();
+            // Generar y mostrar el ticket
+            mostrarTicket(venta, detalles, comboMetodoPago.getValue().getNombre());
+
             limpiarFormulario();
             deshabilitarFormulario();
             ventaSeleccionada = null;
             esNuevaVenta = true;
             botonNuevo.setDisable(false);
         } catch (SQLException e) {
-            mostrarError("Error al " + (esNuevaVenta ? "agregar" : "actualizar") + " la venta: " + e.getMessage());
+            mostrarError("Error al " + (esNuevaVenta ? "cobrar" : "actualizar") + " la venta: " + e.getMessage());
         }
     }
 
     @FXML
-    private void editarVenta() {
-        if (ventaSeleccionada == null) {
-            mostrarError("Seleccione una venta de la tabla.");
-            return;
-        }
-        esNuevaVenta = false;
-        habilitarFormulario();
-        botonNuevo.setDisable(false);
-    }
-
-    @FXML
-    private void eliminarVenta() {
-        if (ventaSeleccionada == null) {
-            mostrarError("Seleccione una venta de la tabla.");
-            return;
-        }
-        Alert confirmacion = new Alert(AlertType.CONFIRMATION);
-        confirmacion.setTitle("Confirmar Cancelación");
-        confirmacion.setHeaderText("¿Está seguro de que desea cancelar esta venta?");
-        confirmacion.setContentText("ID Venta: " + ventaSeleccionada.getId());
-        Optional<ButtonType> resultado = confirmacion.showAndWait();
-        if (resultado.isPresent() && resultado.get() == ButtonType.OK) {
-            try {
-                modeloVenta.eliminarVenta(ventaSeleccionada.getId());
-                cargarDatos();
-                limpiarFormulario();
-                deshabilitarFormulario();
-                ventaSeleccionada = null;
-                esNuevaVenta = true;
-                botonNuevo.setDisable(false);
-            } catch (SQLException e) {
-                mostrarError("Error al cancelar la venta: " + e.getMessage());
-            }
-        }
-    }
-
-    @FXML
-    private void cancelar() {
+    private void limpiar() {
         limpiarFormulario();
         deshabilitarFormulario();
         ventaSeleccionada = null;
         esNuevaVenta = true;
         botonNuevo.setDisable(false);
+        popupCliente.hide();
+        popupProducto.hide();
     }
 
     @FXML
     private void agregarProducto() {
-        Producto producto = comboProducto.getValue();
-        String cantidadText = campoCantidad.getText().trim();
-        String descuentoText = campoDescuento.getText().trim();
-        if (producto == null || cantidadText.isEmpty()) {
+        Producto producto = productoSeleccionadoProperty.get();
+        System.out.println("Intentando agregar producto: " + (producto != null ? producto.getCodigo() : "null") + ", Cantidad: " + campoCantidad.getText());
+        if (producto == null || campoCantidad.getText().trim().isEmpty()) {
             mostrarError("Seleccione un producto y especifique una cantidad.");
             return;
         }
         try {
-            int cantidad = Integer.parseInt(cantidadText);
-            double descuento = descuentoText.isEmpty() ? 0.0 : Double.parseDouble(descuentoText);
+            int cantidad = Integer.parseInt(campoCantidad.getText().trim());
+            System.out.println("Cantidad parseada: " + cantidad + ", Stock disponible: " + producto.getStock());
             if (cantidad <= 0) {
                 mostrarError("La cantidad debe ser mayor que 0.");
-                return;
-            }
-            if (descuento < 0 || descuento > 100) {
-                mostrarError("El descuento debe estar entre 0 y 100.");
                 return;
             }
             if (cantidad > producto.getStock()) {
                 mostrarError("La cantidad excede el stock disponible (" + producto.getStock() + ").");
                 return;
             }
-            double precioUnitario = producto.getTipoPrecioProducto().equals("Promocion") ?
+            double precioUnitario = "Promocion".equals(producto.getTipoPrecioProducto()) ?
                                    producto.getPrecio() * (1 - producto.getDescuentoProducto() / 100) :
                                    producto.getPrecio();
-            double precioConDescuento = precioUnitario * (1 - descuento / 100);
+            double subtot = cantidad * precioUnitario;
             DetalleVenta detalle = new DetalleVenta();
             detalle.setIdProducto(producto.getId());
             detalle.setCodigoProducto(producto.getCodigo());
             detalle.setDescripcionProducto(producto.getDescripcion());
             detalle.setCantidad(cantidad);
             detalle.setPrecioUnitario(precioUnitario);
-            detalle.setDescuento(descuento);
-            detalle.setSubtotal(cantidad * precioConDescuento);
+            detalle.setDescuento(0.0);
+            detalle.setSubtotal(subtot);
+            detalle.setTipoPrecio(producto.getTipoPrecioProducto());
+            detalle.setDescuentoProm(producto.getDescuentoProducto());
             detalles.add(detalle);
-            comboProducto.getSelectionModel().clearSelection();
+            System.out.println("Producto agregado: " + detalle.getCodigoProducto() + ", Cantidad: " + detalle.getCantidad());
+            productoSeleccionadoProperty.set(null);
+            campoProducto.clear();
             campoCantidad.clear();
-            campoDescuento.setText("0.00");
+            popupProducto.hide();
         } catch (NumberFormatException e) {
-            mostrarError("La cantidad y el descuento deben ser números válidos.");
+            mostrarError("La cantidad debe ser un número válido.");
+            System.out.println("Error al parsear cantidad: " + e.getMessage());
+        } catch (Exception e) {
+            mostrarError("Error al agregar el producto: " + e.getMessage());
+            System.out.println("Error inesperado en agregarProducto: " + e.getMessage());
         }
     }
 
@@ -352,70 +343,99 @@ public class ControladorVentas {
             return;
         }
         detalles.remove(detalleSeleccionado);
+        System.out.println("Producto quitado: " + detalleSeleccionado.getCodigoProducto());
     }
 
-    private void cargarVentaEnFormulario() {
-        try {
-            comboCliente.setValue(clientes.stream()
-                .filter(c -> c.getId() == ventaSeleccionada.getIdCliente())
-                .findFirst()
-                .orElse(null));
-            comboMetodoPago.setValue(metodosPago.stream()
-                .filter(m -> m.getId() == ventaSeleccionada.getIdMetodoPago())
-                .findFirst()
-                .orElse(null));
-            comboEstadoVenta.setValue(ventaSeleccionada.getEstado());
-            detalles.setAll(modeloVenta.obtenerDetallesVenta(ventaSeleccionada.getId()));
-        } catch (SQLException e) {
-            mostrarError("Error al cargar los detalles de la venta: " + e.getMessage());
+    private void mostrarTicket(Venta venta, ObservableList<DetalleVenta> detalles, String metodoPago) {
+        // Generar contenido del ticket en LaTeX
+        StringBuilder latexContent = new StringBuilder();
+        latexContent.append("\\documentclass[a5paper]{article}\n");
+        latexContent.append("\\usepackage{geometry}\n");
+        latexContent.append("\\geometry{a5paper, margin=1cm}\n");
+        latexContent.append("\\usepackage{booktabs}\n");
+        latexContent.append("\\usepackage[utf8]{inputenc}\n");
+        latexContent.append("\\usepackage{amsmath}\n");
+        latexContent.append("\\begin{document}\n");
+        latexContent.append("\\centering\n");
+        latexContent.append("\\textbf{Ticket de Venta}\\\\ \n");
+        latexContent.append("Fecha: ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))).append("\\\\ \n");
+        latexContent.append("Cliente: ").append(clienteSeleccionado.getNombre()).append("\\\\ \n");
+        latexContent.append("Método de Pago: ").append(metodoPago).append("\\\\ \n");
+        latexContent.append("\\vspace{0.5cm}\n");
+        latexContent.append("\\begin{tabular}{l r r r}\n");
+        latexContent.append("\\toprule\n");
+        latexContent.append("Producto & Cantidad & Precio Unit. & Subtotal\\\\ \n");
+        latexContent.append("\\midrule\n");
+        for (DetalleVenta det : detalles) {
+            latexContent.append(det.getDescripcionProducto()).append(" & ")
+                        .append(det.getCantidad()).append(" & $")
+                        .append(String.format("%.2f", det.getPrecioUnitario())).append(" & $")
+                        .append(String.format("%.2f", det.getSubtotal())).append("\\\\ \n");
         }
+        latexContent.append("\\midrule\n");
+        latexContent.append("Descuento Global: & & ").append(String.format("%.2f%%", descuentoGlobal)).append(" & \\\\\n");
+        latexContent.append("\\textbf{Total:} & & & \\textbf{$").append(String.format("%.2f", venta.getTotalVenta())).append("}\\\\ \n");
+        latexContent.append("\\bottomrule\n");
+        latexContent.append("\\end{tabular}\n");
+        latexContent.append("\\vspace{0.5cm}\n");
+        latexContent.append("\\textbf{Gracias por su compra!}\n");
+        latexContent.append("\\end{document}\n");
+
+        // Mostrar el ticket en una ventana
+        Stage ticketStage = new Stage();
+        ticketStage.setTitle("Ticket de Venta");
+        TextArea textArea = new TextArea(latexContent.toString());
+        textArea.setEditable(false);
+        textArea.setWrapText(true);
+        Button printButton = new Button("Imprimir");
+        printButton.setOnAction(e -> {
+            // Aquí se implementaría la lógica de impresión, por ejemplo, guardar el LaTeX como PDF y abrirlo
+            mostrarInfo("Imprimiendo ticket... (Funcionalidad de impresión no implementada en este entorno)");
+        });
+        VBox vbox = new VBox(10, textArea, printButton);
+        Scene scene = new Scene(vbox, 400, 500);
+        ticketStage.setScene(scene);
+        ticketStage.show();
     }
 
     private void limpiarFormulario() {
-        campoBusqueda.clear();
-        comboCliente.getSelectionModel().clearSelection();
-        comboProducto.getSelectionModel().clearSelection();
+        campoCliente.clear();
+        clienteSeleccionado = null;
+        campoProducto.clear();
+        productoSeleccionadoProperty.set(null);
         campoCantidad.clear();
         campoDescuento.setText("0.00");
         comboMetodoPago.getSelectionModel().clearSelection();
-        comboEstadoVenta.setValue("pendiente");
         detalles.clear();
+        descuentoGlobal = 0.0;
+        popupCliente.hide();
+        popupProducto.hide();
     }
 
     private void validarCantidad() {
         String cantidadText = campoCantidad.getText().trim();
-        if (cantidadText.isEmpty()) {
-            campoCantidad.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), false);
-            return;
-        }
+        if (cantidadText.isEmpty()) return;
         try {
             int cantidad = Integer.parseInt(cantidadText);
-            Producto producto = comboProducto.getValue();
+            Producto producto = productoSeleccionadoProperty.get();
             if (producto != null && cantidad > producto.getStock()) {
-                campoCantidad.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), true);
-            } else {
-                campoCantidad.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), false);
+                // Resaltar error si es necesario
             }
         } catch (NumberFormatException e) {
-            campoCantidad.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), true);
+            // Resaltar error
         }
     }
 
     private void validarDescuento() {
         String descuentoText = campoDescuento.getText().trim();
-        if (descuentoText.isEmpty()) {
-            campoDescuento.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), false);
-            return;
-        }
+        if (descuentoText.isEmpty()) return;
         try {
             double descuento = Double.parseDouble(descuentoText);
             if (descuento < 0 || descuento > 100) {
-                campoDescuento.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), true);
-            } else {
-                campoDescuento.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), false);
+                // Resaltar error
             }
         } catch (NumberFormatException e) {
-            campoDescuento.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), true);
+            // Resaltar error
         }
     }
 
@@ -436,30 +456,28 @@ public class ControladorVentas {
     }
 
     private void deshabilitarFormulario() {
-        comboCliente.setDisable(true);
-        comboProducto.setDisable(true);
+        campoCliente.setDisable(true);
+        campoProducto.setDisable(true);
         campoCantidad.setDisable(true);
         campoDescuento.setDisable(true);
         comboMetodoPago.setDisable(true);
-        comboEstadoVenta.setDisable(true);
         botonAgregarProducto.setDisable(true);
         botonQuitarProducto.setDisable(true);
         tablaDetalles.setDisable(true);
-        botonGuardar.setDisable(true);
-        botonEditar.setDisable(true);
-        botonEliminar.setDisable(true);
+        botonCobrar.setDisable(true);
+        popupCliente.hide();
+        popupProducto.hide();
     }
 
     private void habilitarFormulario() {
-        comboCliente.setDisable(false);
-        comboProducto.setDisable(false);
+        campoCliente.setDisable(false);
+        campoProducto.setDisable(false);
         campoCantidad.setDisable(false);
         campoDescuento.setDisable(false);
         comboMetodoPago.setDisable(false);
-        comboEstadoVenta.setDisable(false);
         botonAgregarProducto.setDisable(false);
         botonQuitarProducto.setDisable(false);
         tablaDetalles.setDisable(false);
-        botonGuardar.setDisable(false);
+        botonCobrar.setDisable(false);
     }
 }

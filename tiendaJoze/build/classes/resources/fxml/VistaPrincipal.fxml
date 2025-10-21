@@ -29,6 +29,8 @@
             <Button text="Gestión de Clientes" fx:id="botonClientes" onAction="#mostrarGestionClientes" styleClass="button" style="-fx-pref-width: 150;" />
             <Button text="Gestión de Proveedores" fx:id="botonProveedores" onAction="#mostrarGestionProveedores" styleClass="button" style="-fx-pref-width: 150;" />
             <Button text="Gestión de Compras" fx:id="botonCompras" onAction="#mostrarGestionCompras" styleClass="button" style="-fx-pref-width: 150;" />
+            <Button text="Gestión de Precios" fx:id="botonPrecios" onAction="#mostrarGestionPrecios" styleClass="button" style="-fx-pref-width: 150;" />
+            <Button text="Ajuste de Inventario" fx:id="botonAjusteInventario" onAction="#mostrarAjusteInventario" styleClass="button" style="-fx-pref-width: 150;" />
         </VBox>
     </left>
     <center>

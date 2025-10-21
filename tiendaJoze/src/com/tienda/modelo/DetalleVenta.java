@@ -14,6 +14,8 @@ public class DetalleVenta {
     private final SimpleDoubleProperty precioUnitario;
     private final SimpleDoubleProperty descuento;
     private final SimpleDoubleProperty subtotal;
+    private final SimpleStringProperty tipoPrecio;
+    private final SimpleDoubleProperty descuentoProm;
 
     public DetalleVenta() {
         this.id = new SimpleIntegerProperty();
@@ -25,6 +27,8 @@ public class DetalleVenta {
         this.precioUnitario = new SimpleDoubleProperty();
         this.descuento = new SimpleDoubleProperty();
         this.subtotal = new SimpleDoubleProperty();
+        this.tipoPrecio = new SimpleStringProperty();
+        this.descuentoProm = new SimpleDoubleProperty();
     }
 
     public int getId() { return id.get(); }
@@ -45,4 +49,8 @@ public class DetalleVenta {
     public void setDescuento(double descuento) { this.descuento.set(descuento); }
     public double getSubtotal() { return subtotal.get(); }
     public void setSubtotal(double subtotal) { this.subtotal.set(subtotal); }
+    public String getTipoPrecio() { return tipoPrecio.get(); }
+    public void setTipoPrecio(String tipoPrecio) { this.tipoPrecio.set(tipoPrecio); }
+    public double getDescuentoProm() { return descuentoProm.get(); }
+    public void setDescuentoProm(double descuentoProm) { this.descuentoProm.set(descuentoProm); }
 }

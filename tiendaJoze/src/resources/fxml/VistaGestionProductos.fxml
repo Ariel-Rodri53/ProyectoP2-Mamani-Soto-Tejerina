@@ -51,6 +51,7 @@
                     <TableColumn fx:id="columnaMarca" minWidth="60.0" prefWidth="100.0" text="Marca" />
                     <TableColumn fx:id="columnaCategoria" minWidth="60.0" prefWidth="100.0" text="Categoría" />
                     <TableColumn fx:id="columnaProveedor" minWidth="60.0" prefWidth="100.0" text="Proveedor" />
+                    <TableColumn fx:id="columnaTemporada" minWidth="60.0" prefWidth="100.0" text="Temporada" />
                     <TableColumn fx:id="columnaStock" minWidth="40.0" prefWidth="60.0" text="Stock" />
                     <TableColumn fx:id="columnaEstado" minWidth="50.0" prefWidth="80.0" text="Estado" />
                     <TableColumn fx:id="columnaTipoPrecioProducto" minWidth="60.0" prefWidth="100.0" text="Tipo Precio" />
@@ -102,7 +103,10 @@
                         <ComboBox fx:id="comboCategoria" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                         <Label text="Proveedor:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
                         <ComboBox fx:id="comboProveedor" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                        <Label text="Temporada:" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+                        <ComboBox fx:id="comboTemporada" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
                         <rowConstraints>
+                            <RowConstraints />
                             <RowConstraints />
                             <RowConstraints />
                             <RowConstraints />

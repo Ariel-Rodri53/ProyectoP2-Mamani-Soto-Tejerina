@@ -32,7 +32,6 @@ public class ModeloVenta {
                 venta.setTotalVenta(rs.getDouble("total_venta"));
                 venta.setIdMetodoPago(rs.getInt("id_metpag"));
                 venta.setNombreMetodoPago(rs.getString("nombre_metpag"));
-                venta.setEstado(rs.getString("estado_venta"));
                 ventas.add(venta);
             }
         }
@@ -41,7 +40,7 @@ public class ModeloVenta {
 
     public List<DetalleVenta> obtenerDetallesVenta(int idVenta) throws SQLException {
         List<DetalleVenta> detalles = new ArrayList<>();
-        String consulta = "SELECT dv.*, p.codigo_producto, p.descripcion_producto " +
+        String consulta = "SELECT dv.*, p.codigo_producto, p.descripcion_producto, p.tipo_precio_producto, p.descuento_producto " +
                          "FROM detalleventa dv JOIN productos p ON dv.id_producto = p.id_producto " +
                          "WHERE dv.id_venta = ?";
         try (Connection conn = obtenerConexion(); PreparedStatement stmt = conn.prepareStatement(consulta)) {
@@ -58,6 +57,8 @@ public class ModeloVenta {
                     detalle.setPrecioUnitario(rs.getDouble("pu_detvent"));
                     detalle.setDescuento(rs.getDouble("desc_detvent"));
                     detalle.setSubtotal(rs.getDouble("subtot_detvent"));
+                    detalle.setTipoPrecio(rs.getString("tipo_precio_producto"));
+                    detalle.setDescuentoProm(rs.getDouble("descuento_producto"));
                     detalles.add(detalle);
                 }
             }
@@ -65,36 +66,47 @@ public class ModeloVenta {
         return detalles;
     }
 
-    public List<Cliente> obtenerClientesActivos() throws SQLException {
+    public List<Cliente> buscarClientesPorNombre(String textoBusqueda) throws SQLException {
         List<Cliente> clientes = new ArrayList<>();
         String consulta = "SELECT id_cliente, CONCAT(nombre_cliente, ' ', apellido_cliente) AS nombre_completo " +
-                         "FROM clientes WHERE estado_cliente = 1";
-        try (Connection conn = obtenerConexion(); PreparedStatement stmt = conn.prepareStatement(consulta); ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                Cliente cliente = new Cliente();
-                cliente.setId(rs.getInt("id_cliente"));
-                cliente.setNombre(rs.getString("nombre_completo"));
-                clientes.add(cliente);
+                         "FROM clientes WHERE estado_cliente = 1 AND (nombre_cliente LIKE ? OR apellido_cliente LIKE ?)";
+        try (Connection conn = obtenerConexion(); PreparedStatement stmt = conn.prepareStatement(consulta)) {
+            String[] partes = textoBusqueda.trim().split("\\s+");
+            String patron = "%" + textoBusqueda + "%";
+            stmt.setString(1, patron);
+            stmt.setString(2, patron);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Cliente cliente = new Cliente();
+                    cliente.setId(rs.getInt("id_cliente"));
+                    cliente.setNombre(rs.getString("nombre_completo"));
+                    clientes.add(cliente);
+                }
             }
         }
         return clientes;
     }
 
-    public List<Producto> obtenerProductosActivos() throws SQLException {
+    public List<Producto> buscarProductosPorCodigoODescripcion(String textoBusqueda) throws SQLException {
         List<Producto> productos = new ArrayList<>();
         String consulta = "SELECT id_producto, codigo_producto, descripcion_producto, precio_producto, stock_producto, tipo_precio_producto, descuento_producto " +
-                         "FROM productos WHERE estado_producto = 1";
-        try (Connection conn = obtenerConexion(); PreparedStatement stmt = conn.prepareStatement(consulta); ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                Producto producto = new Producto();
-                producto.setId(rs.getInt("id_producto"));
-                producto.setCodigo(rs.getString("codigo_producto"));
-                producto.setDescripcion(rs.getString("descripcion_producto"));
-                producto.setPrecio(rs.getDouble("precio_producto"));
-                producto.setStock(rs.getInt("stock_producto"));
-                producto.setTipoPrecioProducto(rs.getString("tipo_precio_producto"));
-                producto.setDescuentoProducto(rs.getDouble("descuento_producto"));
-                productos.add(producto);
+                         "FROM productos WHERE estado_producto = 1 AND (codigo_producto LIKE ? OR descripcion_producto LIKE ?)";
+        try (Connection conn = obtenerConexion(); PreparedStatement stmt = conn.prepareStatement(consulta)) {
+            String patron = "%" + textoBusqueda + "%";
+            stmt.setString(1, patron);
+            stmt.setString(2, patron);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Producto producto = new Producto();
+                    producto.setId(rs.getInt("id_producto"));
+                    producto.setCodigo(rs.getString("codigo_producto"));
+                    producto.setDescripcion(rs.getString("descripcion_producto"));
+                    producto.setPrecio(rs.getDouble("precio_producto"));
+                    producto.setStock(rs.getInt("stock_producto"));
+                    producto.setTipoPrecioProducto(rs.getString("tipo_precio_producto"));
+                    producto.setDescuentoProducto(rs.getDouble("descuento_producto"));
+                    productos.add(producto);
+                }
             }
         }
         return productos;
@@ -118,14 +130,12 @@ public class ModeloVenta {
         Connection conn = obtenerConexion();
         try {
             conn.setAutoCommit(false);
-            // Insertar venta
-            String consultaVenta = "INSERT INTO ventas (id_cliente, total_venta, id_metpag, estado_venta) VALUES (?, ?, ?, ?)";
+            String consultaVenta = "INSERT INTO ventas (id_cliente, total_venta, id_metpag, fechreg_venta) VALUES (?, ?, ?, CURRENT_TIMESTAMP)";
             int idVenta;
             try (PreparedStatement stmt = conn.prepareStatement(consultaVenta, PreparedStatement.RETURN_GENERATED_KEYS)) {
                 stmt.setInt(1, venta.getIdCliente());
                 stmt.setDouble(2, venta.getTotalVenta());
                 stmt.setInt(3, venta.getIdMetodoPago());
-                stmt.setString(4, venta.getEstado());
                 stmt.executeUpdate();
                 try (ResultSet rs = stmt.getGeneratedKeys()) {
                     if (rs.next()) {
@@ -136,11 +146,9 @@ public class ModeloVenta {
                 }
             }
 
-            // Insertar detalles y actualizar stock
             String consultaDetalle = "INSERT INTO detalleventa (id_venta, id_producto, cantidad_detvent, pu_detvent, desc_detvent, subtot_detvent) VALUES (?, ?, ?, ?, ?, ?)";
             String consultaStock = "UPDATE productos SET stock_producto = stock_producto - ? WHERE id_producto = ?";
             for (DetalleVenta detalle : detalles) {
-                // Verificar stock
                 try (PreparedStatement stmtStockCheck = conn.prepareStatement("SELECT stock_producto FROM productos WHERE id_producto = ?")) {
                     stmtStockCheck.setInt(1, detalle.getIdProducto());
                     try (ResultSet rs = stmtStockCheck.executeQuery()) {
@@ -149,7 +157,6 @@ public class ModeloVenta {
                         }
                     }
                 }
-                // Insertar detalle
                 try (PreparedStatement stmtDetalle = conn.prepareStatement(consultaDetalle)) {
                     stmtDetalle.setInt(1, idVenta);
                     stmtDetalle.setInt(2, detalle.getIdProducto());
@@ -159,7 +166,6 @@ public class ModeloVenta {
                     stmtDetalle.setDouble(6, detalle.getSubtotal());
                     stmtDetalle.executeUpdate();
                 }
-                // Actualizar stock
                 try (PreparedStatement stmtStock = conn.prepareStatement(consultaStock)) {
                     stmtStock.setInt(1, detalle.getCantidad());
                     stmtStock.setInt(2, detalle.getIdProducto());
@@ -180,7 +186,6 @@ public class ModeloVenta {
         Connection conn = obtenerConexion();
         try {
             conn.setAutoCommit(false);
-            // Restaurar stock de detalles anteriores
             List<DetalleVenta> detallesAnteriores = obtenerDetallesVenta(venta.getId());
             String consultaStock = "UPDATE productos SET stock_producto = stock_producto + ? WHERE id_producto = ?";
             for (DetalleVenta detalle : detallesAnteriores) {
@@ -190,26 +195,21 @@ public class ModeloVenta {
                     stmtStock.executeUpdate();
                 }
             }
-            // Eliminar detalles anteriores
             String consultaEliminarDetalles = "DELETE FROM detalleventa WHERE id_venta = ?";
             try (PreparedStatement stmtEliminar = conn.prepareStatement(consultaEliminarDetalles)) {
                 stmtEliminar.setInt(1, venta.getId());
                 stmtEliminar.executeUpdate();
             }
-            // Actualizar venta
-            String consultaVenta = "UPDATE ventas SET id_cliente = ?, total_venta = ?, id_metpag = ?, estado_venta = ? WHERE id_venta = ?";
+            String consultaVenta = "UPDATE ventas SET id_cliente = ?, total_venta = ?, id_metpag = ? WHERE id_venta = ?";
             try (PreparedStatement stmt = conn.prepareStatement(consultaVenta)) {
                 stmt.setInt(1, venta.getIdCliente());
                 stmt.setDouble(2, venta.getTotalVenta());
                 stmt.setInt(3, venta.getIdMetodoPago());
-                stmt.setString(4, venta.getEstado());
-                stmt.setInt(5, venta.getId());
+                stmt.setInt(4, venta.getId());
                 stmt.executeUpdate();
             }
-            // Insertar nuevos detalles y actualizar stock
             String consultaDetalle = "INSERT INTO detalleventa (id_venta, id_producto, cantidad_detvent, pu_detvent, desc_detvent, subtot_detvent) VALUES (?, ?, ?, ?, ?, ?)";
             for (DetalleVenta detalle : detalles) {
-                // Verificar stock
                 try (PreparedStatement stmtStockCheck = conn.prepareStatement("SELECT stock_producto FROM productos WHERE id_producto = ?")) {
                     stmtStockCheck.setInt(1, detalle.getIdProducto());
                     try (ResultSet rs = stmtStockCheck.executeQuery()) {
@@ -218,7 +218,6 @@ public class ModeloVenta {
                         }
                     }
                 }
-                // Insertar detalle
                 try (PreparedStatement stmtDetalle = conn.prepareStatement(consultaDetalle)) {
                     stmtDetalle.setInt(1, venta.getId());
                     stmtDetalle.setInt(2, detalle.getIdProducto());
@@ -228,9 +227,8 @@ public class ModeloVenta {
                     stmtDetalle.setDouble(6, detalle.getSubtotal());
                     stmtDetalle.executeUpdate();
                 }
-                // Actualizar stock
-                try (PreparedStatement stmtStock = conn.prepareStatement(consultaStock)) {
-                    stmtStock.setInt(1, -detalle.getCantidad());
+                try (PreparedStatement stmtStock = conn.prepareStatement("UPDATE productos SET stock_producto = stock_producto - ? WHERE id_producto = ?")) {
+                    stmtStock.setInt(1, detalle.getCantidad());
                     stmtStock.setInt(2, detalle.getIdProducto());
                     stmtStock.executeUpdate();
                 }
@@ -249,7 +247,6 @@ public class ModeloVenta {
         Connection conn = obtenerConexion();
         try {
             conn.setAutoCommit(false);
-            // Restaurar stock
             List<DetalleVenta> detalles = obtenerDetallesVenta(idVenta);
             String consultaStock = "UPDATE productos SET stock_producto = stock_producto + ? WHERE id_producto = ?";
             for (DetalleVenta detalle : detalles) {
@@ -259,8 +256,12 @@ public class ModeloVenta {
                     stmtStock.executeUpdate();
                 }
             }
-            // Cambiar estado a 'cancelada'
-            String consulta = "UPDATE ventas SET estado_venta = 'cancelada' WHERE id_venta = ?";
+            String consultaEliminarDetalles = "DELETE FROM detalleventa WHERE id_venta = ?";
+            try (PreparedStatement stmtEliminar = conn.prepareStatement(consultaEliminarDetalles)) {
+                stmtEliminar.setInt(1, idVenta);
+                stmtEliminar.executeUpdate();
+            }
+            String consulta = "DELETE FROM ventas WHERE id_venta = ?";
             try (PreparedStatement stmt = conn.prepareStatement(consulta)) {
                 stmt.setInt(1, idVenta);
                 stmt.executeUpdate();
